@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MoneyLens — Personal Finance</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       AUTH SCREEN (shown when not logged in)
+  ═══════════════════════════════════════════ -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <span class="logo-icon">◈</span>
+        <h1>MoneyLens</h1>
+        <p>See your money clearly.</p>
+      </div>
+
+      <!-- Tab Toggle -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+        <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="login-username" placeholder="your username" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required />
+        </div>
+        <div id="login-error" class="auth-error"></div>
+        <button type="submit" class="btn-primary">Enter →</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="reg-username" placeholder="choose a username" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="reg-password" placeholder="••••••••" required />
+        </div>
+        <div id="register-error" class="auth-error"></div>
+        <button type="submit" class="btn-primary">Create Account →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN APP (shown when logged in)
+  ═══════════════════════════════════════════ -->
+  <div id="app" class="app hidden">
+
+    <!-- TOP NAV -->
+    <nav class="navbar">
+      <div class="nav-brand">
+        <span class="logo-icon">◈</span>
+        <span class="brand-name">MoneyLens</span>
+      </div>
+      <div class="nav-links">
+        <button class="nav-btn active" data-section="dashboard" onclick="navigate('dashboard')">Dashboard</button>
+        <button class="nav-btn" data-section="transactions" onclick="navigate('transactions')">Transactions</button>
+        <button class="nav-btn" data-section="calendar" onclick="navigate('calendar')">Calendar</button>
+        <button class="nav-btn" data-section="analysis" onclick="navigate('analysis')">Analysis</button>
+      </div>
+      <div class="nav-actions">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">☀</button>
+        <span id="nav-username" class="nav-user"></span>
+        <button class="btn-logout" onclick="handleLogout()">Logout</button>
+      </div>
+      <!-- Hamburger for mobile -->
+      <button class="hamburger" onclick="toggleMobileMenu()">☰</button>
+    </nav>
+
+    <!-- MOBILE MENU -->
+    <div id="mobile-menu" class="mobile-menu hidden">
+      <button onclick="navigate('dashboard');toggleMobileMenu()">Dashboard</button>
+      <button onclick="navigate('transactions');toggleMobileMenu()">Transactions</button>
+      <button onclick="navigate('calendar');toggleMobileMenu()">Calendar</button>
+      <button onclick="navigate('analysis');toggleMobileMenu()">Analysis</button>
+    </div>
+
+    <!-- ─────────────────────────────
+         SECTION: DASHBOARD
+    ───────────────────────────── -->
+    <section id="section-dashboard" class="section active">
+      <div class="section-header">
+        <h2>Dashboard</h2>
+        <div class="month-year-selector">
+          <select id="dash-month" onchange="updateDashboard()">
+            <option value="0">January</option><option value="1">February</option>
+            <option value="2">March</option><option value="3">April</option>
+            <option value="4">May</option><option value="5">June</option>
+            <option value="6">July</option><option value="7">August</option>
+            <option value="8">September</option><option value="9">October</option>
+            <option value="10">November</option><option value="11">December</option>
+          </select>
+          <select id="dash-year" onchange="updateDashboard()">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- ── ADD: Budget Warning Banner ── -->
+      <!-- This div is shown/hidden by checkBudgetWarning() in script.js -->
+      <div id="budget-warning" class="budget-warning hidden">
+        ⚠️ Your expenses exceed your income this month.
+      </div>
+
+      <!-- ── ADD: Financial Health Score Card ── -->
+      <!-- Score is recalculated every time updateDashboard() runs -->
+      <div class="health-score-card">
+        <div class="health-score-left">
+          <span class="health-label">Financial Health Score</span>
+          <span class="health-score-value" id="health-score">—</span>
+        </div>
+        <div class="health-bar-wrap">
+          <div class="health-bar-track">
+            <div class="health-bar-fill" id="health-bar-fill"></div>
+          </div>
+          <span class="health-score-desc" id="health-score-desc"></span>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="summary-cards">
+        <div class="card income-card">
+          <div class="card-icon">↑</div>
+          <div class="card-info">
+            <span class="card-label">Income</span>
+            <span class="card-value" id="dash-income">₹0</span>
+          </div>
+        </div>
+        <div class="card expense-card">
+          <div class="card-icon">↓</div>
+          <div class="card-info">
+            <span class="card-label">Expense</span>
+            <span class="card-value" id="dash-expense">₹0</span>
+          </div>
+        </div>
+        <div class="card balance-card">
+          <div class="card-icon">◎</div>
+          <div class="card-info">
+            <span class="card-label">Balance</span>
+            <span class="card-value" id="dash-balance">₹0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADD THIS: Smart Insights card — Feature 5
+           Populated dynamically by updateSmartInsights() in script.js -->
+      <div class="insights-card">
+        <h3 class="insights-title">⚡ Smart Insights</h3>
+        <div id="smart-insights" class="insights-grid">
+          <!-- Insight items injected by JS -->
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="recent-section">
+        <h3>Recent Transactions</h3>
+        <div id="dash-transactions" class="transaction-list"></div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────────
+         SECTION: TRANSACTIONS
+    ───────────────────────────── -->
+    <section id="section-transactions" class="section">
+      <div class="section-header">
+        <h2>Transactions</h2>
+        <button class="btn-primary" onclick="toggleAddForm()">+ Add New</button>
+      </div>
+
+      <!-- Add Transaction Form -->
+      <div id="add-form-container" class="add-form-container hidden">
+        <form class="add-form" onsubmit="handleAddTransaction(event)">
+          <h3>New Transaction</h3>
+          <div class="form-row">
+            <!-- MODIFY THIS: Type now comes BEFORE Category so changing type
+                 triggers updateCategoryDropdown() to repopulate categories -->
+            <div class="form-group">
+              <label>Type</label>
+              <!-- onchange fires updateCategoryDropdown() — see script.js Feature 1 -->
+              <select id="txn-type" onchange="updateCategoryDropdown()">
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <!-- ADD THIS: id stays same; options are now injected by JS dynamically -->
+              <select id="txn-category">
+                <!-- Populated dynamically by updateCategoryDropdown() on page load & type change -->
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Amount (₹)</label>
+              <input type="number" id="txn-amount" placeholder="0.00" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label>Date</label>
+              <input type="date" id="txn-date" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Note / Message</label>
+            <input type="text" id="txn-message" placeholder="Optional note..." />
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">Save Transaction</button>
+            <button type="button" class="btn-ghost" onclick="toggleAddForm()">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Transactions List -->
+      <div id="transactions-list" class="transaction-list"></div>
+    </section>
+
+    <!-- ─────────────────────────────
+         SECTION: CALENDAR
+    ───────────────────────────── -->
+    <section id="section-calendar" class="section">
+      <div class="section-header">
+        <h2>Calendar</h2>
+        <select id="cal-year" onchange="renderCalendar()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+        </select>
+      </div>
+      <div id="calendar-grid" class="calendar-grid"></div>
+
+      <!-- Day detail modal -->
+      <div id="cal-modal" class="cal-modal hidden">
+        <div class="cal-modal-inner">
+          <div class="cal-modal-header">
+            <h3 id="cal-modal-date"></h3>
+            <button onclick="closeCalModal()">✕</button>
+          </div>
+          <div id="cal-modal-body" class="transaction-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────────────────────
+         SECTION: ANALYSIS
+    ───────────────────────────── -->
+    <section id="section-analysis" class="section">
+      <div class="section-header">
+        <h2>Analysis</h2>
+      </div>
+
+      <!-- Bar Chart -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>Monthly Income vs Expense</h3>
+          <div class="chart-filters">
+            <select id="bar-year" onchange="updateBarChart()">
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+            </select>
+          </div>
+        </div>
+        <canvas id="barChart"></canvas>
+      </div>
+
+      <!-- Pie Chart -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>Category-wise Expenses</h3>
+          <div class="chart-filters">
+            <select id="pie-month" onchange="updatePieChart()">
+              <option value="all">Full Year</option>
+              <option value="0">January</option><option value="1">February</option>
+              <option value="2">March</option><option value="3">April</option>
+              <option value="4">May</option><option value="5">June</option>
+              <option value="6">July</option><option value="7">August</option>
+              <option value="8">September</option><option value="9">October</option>
+              <option value="10">November</option><option value="11">December</option>
+            </select>
+            <select id="pie-year" onchange="updatePieChart()">
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+            </select>
+          </div>
+        </div>
+        <canvas id="pieChart"></canvas>
+      </div>
+    </section>
+
+  </div><!-- /app -->
+
+  <!-- ═══════════════════════════════════════════
+       CHATBOT (Fixed bottom-right)
+  ═══════════════════════════════════════════ -->
+  <div id="chatbot-container" class="chatbot-container">
+    <!-- Toggle Button -->
+    <button id="chatbot-toggle" class="chatbot-toggle" onclick="toggleChatbot()">
+      <span id="chat-icon">💬</span>
+    </button>
+
+    <!-- Chat Window -->
+    <div id="chatbot-window" class="chatbot-window hidden">
+      <div class="chatbot-header">
+        <div>
+          <strong>MoneyBot</strong>
+          <span class="bot-status">● online</span>
+        </div>
+        <button onclick="toggleChatbot()">✕</button>
+      </div>
+      <div id="chatbot-messages" class="chatbot-messages">
+        <div class="bot-msg">
+          Hi! I'm MoneyBot 👋 Ask me anything about your finances!
+          <br/><small>Try: "total income this month", "highest expense", "balance"</small>
+        </div>
+      </div>
+      <div class="chatbot-input-area">
+        <input type="text" id="chatbot-input" placeholder="Ask about your money..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button onclick="sendChat()">→</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
